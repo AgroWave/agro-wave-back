@@ -14,6 +14,7 @@ from agrowave.modules.simulation.domain.errors import TerrainProfileExtractionEr
 from agrowave.settings import Settings
 
 MIN_VALID_ELEVATION_M = -100.0
+EDGE_TOLERANCE_PX = 1
 
 
 class RasterElevationSampler:
@@ -34,6 +35,8 @@ class RasterElevationSampler:
     def sample(self, points: Sequence[tuple[float, float]]) -> tuple[float, ...]:
         """Returns the elevation of the pixel containing each (latitude, longitude) point.
 
+        Points less than one pixel outside the DEM read the nearest edge pixel.
+
         Args:
             points: Points as (latitude, longitude) in decimal degrees.
 
@@ -49,13 +52,17 @@ class RasterElevationSampler:
         rows_arr = np.asarray(rows)
         cols_arr = np.asarray(cols)
         height, width = self.elevations.shape
+        # The DEM is snapped to its pixel grid and may stop up to one pixel short of the
+        # study area edge; points within that pixel read the edge pixel.
         if (
-            rows_arr.min() < 0
-            or cols_arr.min() < 0
-            or rows_arr.max() >= height
-            or cols_arr.max() >= width
+            rows_arr.min() < -EDGE_TOLERANCE_PX
+            or cols_arr.min() < -EDGE_TOLERANCE_PX
+            or rows_arr.max() >= height + EDGE_TOLERANCE_PX
+            or cols_arr.max() >= width + EDGE_TOLERANCE_PX
         ):
             raise TerrainProfileExtractionError("Profile point lies outside the DEM extent")
+        rows_arr = np.clip(rows_arr, 0, height - 1)
+        cols_arr = np.clip(cols_arr, 0, width - 1)
 
         values = self.elevations[rows_arr, cols_arr].astype(float)
         invalid = ~np.isfinite(values) | (values < MIN_VALID_ELEVATION_M)
