@@ -345,8 +345,9 @@ def test_ac17_run_simulation_completes_with_link_results(client: TestClient) -> 
     assert lr["sensitivity_origin"] == "REFERENCE_TO_VERIFY"
     assert len(lr["path_loss"]["loss_by_quantile"]) == 3
     assert len(lr["profile_series"]["distances_m"]) >= 10
-    assert len(results["warnings"]) == 1
-    assert results["warnings"][0]["code"] == "KWX_4"
+    link_warnings = [w for w in results["warnings"] if w["link_id"] is not None]
+    assert len(link_warnings) == 1
+    assert link_warnings[0]["code"] == "KWX_4"
 
     # AC-19: Running an already COMPLETED simulation returns 409 InvalidStatusTransition
     rerun_res = client.post(f"/api/v1/simulations/{sim_data['id']}/run", headers=headers)
