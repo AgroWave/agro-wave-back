@@ -27,7 +27,9 @@ class IdentityOneTimeTokenRow(SQLModel, table=True):
     __tablename__ = "identity_one_time_token"
 
     id: UUID = Field(default_factory=uuid4, primary_key=True)
-    user_id: UUID = Field(foreign_key="identity_user.id", index=True, nullable=False)
+    user_id: UUID = Field(
+        foreign_key="identity_user.id", ondelete="CASCADE", index=True, nullable=False
+    )
     purpose: str = Field(nullable=False)
     token_hash: str = Field(unique=True, index=True, nullable=False)
     expires_at: datetime = Field(nullable=False)
@@ -40,5 +42,5 @@ class IdentityRevokedTokenRow(SQLModel, table=True):
     __tablename__ = "identity_revoked_token"
 
     jti: str = Field(primary_key=True)
-    user_id: UUID = Field(foreign_key="identity_user.id", nullable=False)
+    user_id: UUID = Field(foreign_key="identity_user.id", ondelete="CASCADE", nullable=False)
     expires_at: datetime = Field(nullable=False)
