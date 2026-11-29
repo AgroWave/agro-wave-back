@@ -144,13 +144,14 @@ class PolarSweepCoverageEngine:
                 (north, east),
             ]
             corner_dists_m = [
-                self._haversine_distance_m(gw_lat, gw_lon, c_lat, c_lon)
-                for c_lat, c_lon in corners
+                self._haversine_distance_m(gw_lat, gw_lon, c_lat, c_lon) for c_lat, c_lon in corners
             ]
             max_corner_dist_m = max(corner_dists_m) if corner_dists_m else max_radius_m
             # If default 5000m was passed, expand up to corner reach; if specific max_radius was set, respect it
             eval_max_radius_m = (
-                max_corner_dist_m if max_radius_m == 5000.0 else min(max_radius_m, max_corner_dist_m)
+                max_corner_dist_m
+                if max_radius_m == 5000.0
+                else min(max_radius_m, max_corner_dist_m)
             )
         else:
             south, north, west, east = -90.0, 90.0, -180.0, 180.0
@@ -219,9 +220,7 @@ class PolarSweepCoverageEngine:
 
         # Total scenario area: exact study area if bounded, or circle of radius max_radius_m
         total_area_km2 = (
-            exact_bounds_area_km2
-            if has_bounds
-            else math.pi * ((max_radius_m / 1000.0) ** 2)
+            exact_bounds_area_km2 if has_bounds else math.pi * ((max_radius_m / 1000.0) ** 2)
         )
         metrics = compute_coverage_metrics(
             samples=samples,

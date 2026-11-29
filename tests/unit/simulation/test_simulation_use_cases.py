@@ -1,5 +1,6 @@
 """Unit tests for simulation application use cases (UC-SI-01 to UC-SI-04)."""
 
+from collections.abc import Sequence
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -128,23 +129,16 @@ class FakeSnapshotSource:
 class FakeTerrainProfileProvider:
     """Fake TerrainProfileProvider returning a deterministic terrain profile."""
 
-    def extract_profile(
-        self,
-        dem_id: UUID,
-        dem_object_key: str | None,
-        window_bounds: dict[str, float],
-        start_lat: float,
-        start_lng: float,
-        end_lat: float,
-        end_lng: float,
-        distance_m: float,
-        resolution_m: float = 30.0,
-    ) -> SampledTerrainProfile:
-        return SampledTerrainProfile(
-            distances_m=(0.0, distance_m / 2.0, distance_m),
-            elevations_m=(2600.0, 2605.0, 2610.0),
-            step_m=distance_m / 2.0,
-        )
+    def open_sampler(self, dem_id: UUID, dem_object_key: str | None) -> "FlatSampler":
+        self.open_count = getattr(self, "open_count", 0) + 1
+        return FlatSampler()
+
+
+class FlatSampler:
+    """Elevation sampler returning flat terrain at 2600 m."""
+
+    def sample(self, points: Sequence[tuple[float, float]]) -> tuple[float, ...]:
+        return tuple(2600.0 for _ in points)
 
 
 class FakePropagationEngine:

@@ -1,5 +1,6 @@
 """API tests for simulations endpoints (AC-15..AC-25, AC-05-01)."""
 
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid4
@@ -58,23 +59,16 @@ def _create_authenticated_user(
 class _FakeTerrainProfileProvider:
     """Deterministic terrain profile provider for API tests."""
 
-    def extract_profile(
-        self,
-        dem_id: UUID,
-        dem_object_key: str | None,
-        window_bounds: dict[str, float],
-        start_lat: float,
-        start_lng: float,
-        end_lat: float,
-        end_lng: float,
-        distance_m: float,
-        resolution_m: float = 30.0,
-    ) -> SampledTerrainProfile:
-        return SampledTerrainProfile(
-            distances_m=(0.0, distance_m / 2.0, distance_m),
-            elevations_m=(2600.0, 2602.0, 2605.0),
-            step_m=distance_m / 2.0,
-        )
+    def open_sampler(self, dem_id: UUID, dem_object_key: str | None) -> "FlatSampler":
+        self.open_count = getattr(self, "open_count", 0) + 1
+        return FlatSampler()
+
+
+class FlatSampler:
+    """Elevation sampler returning flat terrain at 2600 m."""
+
+    def sample(self, points: Sequence[tuple[float, float]]) -> tuple[float, ...]:
+        return tuple(2600.0 for _ in points)
 
 
 class _FakePropagationEngine:
@@ -350,7 +344,7 @@ def test_ac17_run_simulation_completes_with_link_results(client: TestClient) -> 
     assert lr["viable"] is True
     assert lr["sensitivity_origin"] == "REFERENCE_TO_VERIFY"
     assert len(lr["path_loss"]["loss_by_quantile"]) == 3
-    assert len(lr["profile_series"]["distances_m"]) == 3
+    assert len(lr["profile_series"]["distances_m"]) >= 10
     assert len(results["warnings"]) == 1
     assert results["warnings"][0]["code"] == "KWX_4"
 

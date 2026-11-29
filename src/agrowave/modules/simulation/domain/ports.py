@@ -1,5 +1,6 @@
 """Domain ports for the simulation bounded context."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
 from uuid import UUID
@@ -98,22 +99,27 @@ class ScenarioSnapshotSource(Protocol):
         ...
 
 
-class TerrainProfileProvider(Protocol):
-    """Port to extract a terrain elevation profile between two points from a DEM COG (ADR-07)."""
+class ElevationSampler(Protocol):
+    """Reads terrain elevations from a DEM that is already loaded."""
 
-    def extract_profile(
-        self,
-        dem_id: UUID,
-        dem_object_key: str | None,
-        window_bounds: dict[str, float],
-        start_lat: float,
-        start_lng: float,
-        end_lat: float,
-        end_lng: float,
-        distance_m: float,
-        resolution_m: float = 30.0,
-    ) -> SampledTerrainProfile:
-        """Extracts a sampled elevation profile from start (end node) to end (access node)."""
+    def sample(self, points: Sequence[tuple[float, float]]) -> tuple[float, ...]:
+        """Returns the terrain elevation at each (latitude, longitude) point, in meters (m).
+
+        Raises:
+            TerrainProfileExtractionError: If a point is outside the DEM or on a nodata cell.
+        """
+        ...
+
+
+class TerrainProfileProvider(Protocol):
+    """Port that loads a scenario DEM COG once so it can be sampled many times (ADR-07)."""
+
+    def open_sampler(self, dem_id: UUID, dem_object_key: str | None) -> ElevationSampler:
+        """Loads the DEM and returns a sampler over it.
+
+        Raises:
+            TerrainProfileExtractionError: If the DEM cannot be read.
+        """
         ...
 
 

@@ -26,6 +26,7 @@ from agrowave.modules.simulation.domain.services import (
     FresnelAnalyzer,
     LinkBudget,
 )
+from agrowave.modules.simulation.domain.terrain_profile import build_terrain_profile
 
 EARTH_RADIUS_M = 6_371_000.0
 
@@ -116,6 +117,9 @@ class ExecuteSimulationJob:
 
             link_results: list[LinkResult] = []
             warnings: list[SimulationWarning] = []
+            sampler = self._profile_provider.open_sampler(
+                dem_id=snapshot.dem_id, dem_object_key=snapshot.dem_object_key
+            )
 
             for link_data in snapshot.links:
                 link_id = UUID(str(link_data["id"]))
@@ -143,10 +147,8 @@ class ExecuteSimulationJob:
                 )
                 polarization = str(en.get("polarization", "VERTICAL"))
 
-                sampled_profile = self._profile_provider.extract_profile(
-                    dem_id=snapshot.dem_id,
-                    dem_object_key=snapshot.dem_object_key,
-                    window_bounds=snapshot.bounds,
+                sampled_profile = build_terrain_profile(
+                    sampler=sampler,
                     start_lat=start_lat,
                     start_lng=start_lng,
                     end_lat=end_lat,
