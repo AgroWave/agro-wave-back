@@ -72,3 +72,13 @@ def test_profile_runs_from_start_to_end_with_uniform_step() -> None:
     assert profile.step_m == pytest.approx(30.0)
     assert profile.elevations_m[0] == 2600.0
     assert profile.elevations_m[-1] == 2630.0
+
+
+def test_points_less_than_one_pixel_outside_read_the_edge_pixel() -> None:
+    """A DEM snapped to its pixel grid may stop a few meters short of the study area edge."""
+    grid = np.arange(16, dtype=float).reshape(4, 4) + 2600.0
+    sampler = _sampler(grid)
+
+    values = sampler.sample([(4.9955, -73.9995), (4.9995, -73.9955)])
+
+    assert values == (2612.0, 2603.0)
