@@ -30,6 +30,7 @@ dependencies = [
     { name = "email-validator" },
     { name = "fabdem" },
     { name = "fastapi" },
+    { name = "itmlogic" },
     { name = "psycopg", extra = ["binary"] },
     { name = "pydantic-settings" },
     { name = "pyjwt", extra = ["crypto"] },
@@ -55,6 +56,7 @@ requires-dist = [
     { name = "email-validator", specifier = ">=2.0" },
     { name = "fabdem", specifier = ">=0.2.2" },
     { name = "fastapi", specifier = ">=0.115" },
+    { name = "itmlogic", specifier = ">=1.2,<1.3" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
     { name = "pydantic-settings", specifier = ">=2.6" },
     { name = "pyjwt", extras = ["crypto"], specifier = ">=2.9" },
@@ -556,6 +558,18 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/01/e1/2069291243c926a2ff1cd706c7f3eeb9b62144bf60f77c9fb9ff2fb26bd3/iniconfig-2.3.1.tar.gz", hash = "sha256:67f4b9c50da0dedf52af349e7749a80a9057a5031199791b906c3bb3ae878960", size = 21209, upload-time = "2026-10-06T22:48:38.076Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/56/43/4ca9e49d27a1fcf6bece6f6aec0ea46bb9112489b93d4b688fb415457bdb/iniconfig-2.3.1-py3-none-any.whl", hash = "sha256:9121e2c1fdb355232495be3194c8dfe87ccc2d5dee45947b78e68f499790d7a7", size = 7552, upload-time = "2026-10-06T22:48:36.959Z" },
+]
+
+[[package]]
+name = "itmlogic"
+version = "1.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "numpy" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/a1/59/c44712604e11000a39dd923c446f09f3acbc71d07f692bc9ffbff9235709/itmlogic-1.2.tar.gz", hash = "sha256:30652f80779b441701d1733c6a0912bcecdd9504d746500fc01a40e4166fb50e", size = 15180, upload-time = "2025-03-17T11:50:02.051Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d8/57/3949ea27b2958918c8ed8800d8fdf30fd016ebd51986566a4b9950292040/itmlogic-1.2-py2.py3-none-any.whl", hash = "sha256:910d918a7ee471996f01779aa70b1eaf98e7cc16b7a9f29bb07ba8c1cc188907", size = 23170, upload-time = "2025-03-17T11:50:02.908Z" },
 ]
 
 [[package]]

@@ -1,5 +1,6 @@
 """Domain ports for the simulation bounded context."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
 from uuid import UUID
@@ -98,22 +99,27 @@ class ScenarioSnapshotSource(Protocol):
         ...
 
 
-class TerrainProfileProvider(Protocol):
-    """Port to extract a terrain elevation profile between two points from a DEM COG (ADR-07)."""
+class ElevationSampler(Protocol):
+    """Reads terrain elevations from a DEM that is already loaded."""
 
-    def extract_profile(
-        self,
-        dem_id: UUID,
-        dem_object_key: str | None,
-        window_bounds: dict[str, float],
-        start_lat: float,
-        start_lng: float,
-        end_lat: float,
-        end_lng: float,
-        distance_m: float,
-        resolution_m: float = 30.0,
-    ) -> SampledTerrainProfile:
-        """Extracts a sampled elevation profile from start (end node) to end (access node)."""
+    def sample(self, points: Sequence[tuple[float, float]]) -> tuple[float, ...]:
+        """Returns the terrain elevation at each (latitude, longitude) point, in meters (m).
+
+        Raises:
+            TerrainProfileExtractionError: If a point is outside the DEM or on a nodata cell.
+        """
+        ...
+
+
+class TerrainProfileProvider(Protocol):
+    """Port that loads a scenario DEM COG once so it can be sampled many times (ADR-07)."""
+
+    def open_sampler(self, dem_id: UUID, dem_object_key: str | None) -> ElevationSampler:
+        """Loads the DEM and returns a sampler over it.
+
+        Raises:
+            TerrainProfileExtractionError: If the DEM cannot be read.
+        """
         ...
 
 
@@ -142,7 +148,7 @@ class SimulationJobRunner(Protocol):
 
 
 class CoverageEnginePort(Protocol):
-    """Port for computing area coverage simulation from an access node (RN-48)."""
+    """Port for computing area coverage over the scenario DEM from an access node (RN-48)."""
 
     def compute_coverage(
         self,
@@ -150,22 +156,31 @@ class CoverageEnginePort(Protocol):
         bounds: dict[str, float],
         radio_params: dict[str, Any],
         itm_params: dict[str, Any],
+        sampler: ElevationSampler,
+        resolution_m: float = 30.0,
         azimuth_count: int = 360,
         radial_step_m: float = 100.0,
-        max_radius_m: float = 5000.0,
+        max_radius_m: float | None = None,
     ) -> CoverageResult:
         """Computes polar coverage samples and consolidated DSR metrics.
 
         Args:
             access_node: Access node dictionary with position, height, gain, sensitivity.
-            bounds: Geographical bounding box.
-            radio_params: Radio configuration dictionary.
-            itm_params: Longley-Rice environmental parameters.
-            azimuth_count: Number of azimuthal angles.
+            bounds: Study area bounding box (south, west, north, east).
+            radio_params: End node radio configuration (frequency, power, gain, height).
+            itm_params: Longley-Rice parameters of the scenario.
+            sampler: Elevation sampler over the scenario DEM.
+            resolution_m: DEM resolution used as the profile step, in meters (m).
+            azimuth_count: Number of azimuthal radials.
             radial_step_m: Sampling step along each radial, in meters (m).
-            max_radius_m: Maximum radial evaluation distance, in meters (m).
+            max_radius_m: Maximum radial distance, in meters (m); None reaches the farthest
+                study area corner.
 
         Returns:
-            CoverageResult containing evaluated samples and DSR metrics.
+            CoverageResult with evaluated samples, DSR metrics and aggregated warnings.
+
+        Raises:
+            TerrainProfileExtractionError: If the DEM cannot be sampled along a radial.
+            PropagationEngineError: If the propagation engine fails.
         """
         ...

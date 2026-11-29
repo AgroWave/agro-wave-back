@@ -26,6 +26,7 @@ from agrowave.modules.simulation.domain.services import (
     FresnelAnalyzer,
     LinkBudget,
 )
+from agrowave.modules.simulation.domain.terrain_profile import build_terrain_profile
 
 EARTH_RADIUS_M = 6_371_000.0
 
@@ -116,6 +117,9 @@ class ExecuteSimulationJob:
 
             link_results: list[LinkResult] = []
             warnings: list[SimulationWarning] = []
+            sampler = self._profile_provider.open_sampler(
+                dem_id=snapshot.dem_id, dem_object_key=snapshot.dem_object_key
+            )
 
             for link_data in snapshot.links:
                 link_id = UUID(str(link_data["id"]))
@@ -143,10 +147,8 @@ class ExecuteSimulationJob:
                 )
                 polarization = str(en.get("polarization", "VERTICAL"))
 
-                sampled_profile = self._profile_provider.extract_profile(
-                    dem_id=snapshot.dem_id,
-                    dem_object_key=snapshot.dem_object_key,
-                    window_bounds=snapshot.bounds,
+                sampled_profile = build_terrain_profile(
+                    sampler=sampler,
                     start_lat=start_lat,
                     start_lng=start_lng,
                     end_lat=end_lat,
@@ -219,28 +221,30 @@ class ExecuteSimulationJob:
 
             coverage_res: CoverageResult | None = None
             if self._coverage_engine is not None and snapshot.access_nodes:
-                try:
-                    primary_an = snapshot.access_nodes[0]
-                    first_en = snapshot.end_nodes[0] if snapshot.end_nodes else {}
-                    radio_params = {
-                        "frequency_mhz": snapshot.frequency_mhz,
-                        "tx_power_dbm": float(first_en.get("tx_power_nominal_dbm", 20.0)),
-                        "tx_gain_dbi": float(first_en.get("antenna_gain_dbi", 2.0)),
-                        "tx_height_agl_m": float(first_en.get("height_agl_m", 2.0)),
-                    }
-                    coverage_res = self._coverage_engine.compute_coverage(
-                        access_node=primary_an,
-                        bounds=snapshot.bounds,
-                        radio_params=radio_params,
-                        itm_params=snapshot.propagation_params,
-                    )
-                except Exception as cov_err:
+                # D4 (INC-07): coverage uses the first access node and the first end node radio.
+                primary_an = snapshot.access_nodes[0]
+                first_en = snapshot.end_nodes[0] if snapshot.end_nodes else {}
+                radio_params = {
+                    "frequency_mhz": snapshot.frequency_mhz,
+                    "tx_power_dbm": float(first_en.get("tx_power_nominal_dbm", 20.0)),
+                    "tx_gain_dbi": float(first_en.get("antenna_gain_dbi", 2.0)),
+                    "tx_height_agl_m": float(first_en.get("height_agl_m", 2.0)),
+                }
+                coverage_res = self._coverage_engine.compute_coverage(
+                    access_node=primary_an,
+                    bounds=snapshot.bounds,
+                    radio_params=radio_params,
+                    itm_params=snapshot.propagation_params,
+                    sampler=sampler,
+                    resolution_m=snapshot.dem_resolution_m,
+                )
+                for warn_code, warn_msg in coverage_res.warnings:
                     warnings.append(
                         SimulationWarning(
                             link_id=None,
-                            source="COVERAGE_ENGINE",
-                            code="COVERAGE_CALC_FAILED",
-                            message=str(cov_err),
+                            source=snapshot.propagation_model_id,
+                            code=warn_code,
+                            message=warn_msg,
                         )
                     )
 

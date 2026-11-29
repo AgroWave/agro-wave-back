@@ -1,5 +1,6 @@
 """Unit tests for simulation application use cases (UC-SI-01 to UC-SI-04)."""
 
+from collections.abc import Sequence
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -128,23 +129,16 @@ class FakeSnapshotSource:
 class FakeTerrainProfileProvider:
     """Fake TerrainProfileProvider returning a deterministic terrain profile."""
 
-    def extract_profile(
-        self,
-        dem_id: UUID,
-        dem_object_key: str | None,
-        window_bounds: dict[str, float],
-        start_lat: float,
-        start_lng: float,
-        end_lat: float,
-        end_lng: float,
-        distance_m: float,
-        resolution_m: float = 30.0,
-    ) -> SampledTerrainProfile:
-        return SampledTerrainProfile(
-            distances_m=(0.0, distance_m / 2.0, distance_m),
-            elevations_m=(2600.0, 2605.0, 2610.0),
-            step_m=distance_m / 2.0,
-        )
+    def open_sampler(self, dem_id: UUID, dem_object_key: str | None) -> "FlatSampler":
+        self.open_count = getattr(self, "open_count", 0) + 1
+        return FlatSampler()
+
+
+class FlatSampler:
+    """Elevation sampler returning flat terrain at 2600 m."""
+
+    def sample(self, points: Sequence[tuple[float, float]]) -> tuple[float, ...]:
+        return tuple(2600.0 for _ in points)
 
 
 class FakePropagationEngine:
@@ -502,3 +496,86 @@ def test_ac28_simulation_run_includes_coverage_result() -> None:
     summary = completed_sim.result.compute_summary()
     assert summary.coverage_metrics is not None
     assert summary.coverage_metrics.effective_coverage_area_km2 == 15.42
+
+
+def _run_with_coverage_engine(coverage_engine: Any) -> tuple[Any, Any, ScenarioSnapshot]:
+    """Creates and runs a simulation with the given coverage engine; returns sim, provider."""
+    repo = InMemorySimulationRepository()
+    snapshot = _build_valid_snapshot()
+    owner_id = uuid4()
+    sim = CreateSimulation(
+        repository=repo, snapshot_source=FakeSnapshotSource(snapshot=snapshot)
+    ).execute(
+        CreateSimulationInput(
+            owner_id=owner_id, scenario_id=snapshot.scenario_id, name="Coverage", description=None
+        )
+    )
+    provider = FakeTerrainProfileProvider()
+    executor = ExecuteSimulationJob(
+        repository=repo,
+        profile_provider=provider,
+        propagation_engine=FakePropagationEngine(),
+        coverage_engine=coverage_engine,
+    )
+    RunSimulation(repository=repo, job_runner=SyncJobRunner(executor=executor)).execute(
+        simulation_id=sim.id, owner_id=owner_id
+    )
+    return repo.get_by_id(sim.id, owner_id), provider, snapshot
+
+
+class RecordingCoverageEngine:
+    """Coverage engine double that records its inputs and returns an empty result."""
+
+    def __init__(self) -> None:
+        self.calls: list[dict[str, Any]] = []
+
+    def compute_coverage(self, **kwargs: Any) -> Any:
+        from agrowave.modules.simulation.domain.coverage_models import (
+            CoverageMetrics,
+            CoverageResult,
+        )
+
+        self.calls.append(kwargs)
+        return CoverageResult(
+            metrics=CoverageMetrics(0.0, 0.0, 0.0, 0.0, 1.0, 0, 0),
+            samples=(),
+            access_node_id=UUID(str(kwargs["access_node"]["id"])),
+            warnings=(("COVERAGE_SHORT_RANGE", "2 of 10 coverage samples are closer than 1 km"),),
+        )
+
+
+def test_ac07_07_coverage_uses_snapshot_dem() -> None:
+    """Coverage samples the snapshot DEM and uses the scenario Longley-Rice parameters."""
+    engine = RecordingCoverageEngine()
+
+    sim, _, snapshot = _run_with_coverage_engine(engine)
+
+    assert sim.status == SimulationStatus.COMPLETED
+    assert len(engine.calls) == 1
+    call = engine.calls[0]
+    assert isinstance(call["sampler"], FlatSampler)
+    assert call["itm_params"] == snapshot.propagation_params
+    assert call["resolution_m"] == snapshot.dem_resolution_m
+    codes = [w.code for w in sim.result.warnings]
+    assert "COVERAGE_SHORT_RANGE" in codes
+
+
+def test_ac07_09_coverage_failure_fails_simulation() -> None:
+    """A failure while computing coverage leaves the simulation FAILED with the reason."""
+
+    class BrokenCoverageEngine:
+        def compute_coverage(self, **kwargs: Any) -> Any:
+            raise RuntimeError("coverage blew up")
+
+    sim, _, _ = _run_with_coverage_engine(BrokenCoverageEngine())
+
+    assert sim.status == SimulationStatus.FAILED
+    assert "coverage blew up" in (sim.failure_reason or "")
+
+
+def test_ac07_10_dem_is_read_once() -> None:
+    """Links and coverage share one DEM load per simulation run."""
+    sim, provider, _ = _run_with_coverage_engine(RecordingCoverageEngine())
+
+    assert sim.status == SimulationStatus.COMPLETED
+    assert provider.open_count == 1

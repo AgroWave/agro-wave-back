@@ -73,9 +73,11 @@ def get_propagation_engine() -> PropagationEngine:
     return ItmLongleyRiceEngine()
 
 
-def get_coverage_engine() -> CoverageEnginePort:
-    """Provides the polar sweep spatial coverage engine adapter (RN-48)."""
-    return PolarSweepCoverageEngine()
+def get_coverage_engine(
+    propagation_engine: PropagationEngine = Depends(get_propagation_engine),
+) -> CoverageEnginePort:
+    """Provides the polar sweep coverage engine over DEM terrain (RN-48)."""
+    return PolarSweepCoverageEngine(propagation_engine=propagation_engine)
 
 
 def get_simulation_job_runner(
