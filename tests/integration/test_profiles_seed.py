@@ -12,13 +12,14 @@ pytestmark = pytest.mark.integration
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
-# Expected values from the parameter table (lpwan-domain-sme, radio-and-propagation.md).
+# Expected values at head from the parameter table (lpwan-domain-sme, radio-and-propagation.md).
+# LTE-M was seeded at -130 dBm and updated to -108.3 dBm by revision 0009 (INC-08).
 EXPECTED_PROFILES = {
     "LoRaWAN SF12": ("LORAWAN", 12, -137.0),
     "LoRaWAN SF10": ("LORAWAN", 10, -130.0),
     "LoRaWAN SF7": ("LORAWAN", 7, -124.0),
     "NB-IoT": ("NB_IOT", None, -130.0),
-    "LTE-M": ("LTE_M", None, -130.0),
+    "LTE-M": ("LTE_M", None, -108.3),
 }
 EXPECTED_BAND_COUNTS = {
     "LoRaWAN SF12": 1,
