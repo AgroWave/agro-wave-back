@@ -65,10 +65,12 @@ class CoverageResult:
         metrics: Consolidated DSR evaluation metrics (RN-44..47).
         samples: Evaluated spatial samples across all radial azimuths (RN-48).
         access_node_id: Identifier of the central access node / gateway.
+        warnings: Aggregated (code, message) warnings raised while sweeping (RN-43).
         id: Unique identifier for this coverage result record.
     """
 
     metrics: CoverageMetrics
     samples: tuple[CoverageSample, ...]
     access_node_id: UUID
+    warnings: tuple[tuple[str, str], ...] = ()
     id: UUID = field(default_factory=uuid4)
