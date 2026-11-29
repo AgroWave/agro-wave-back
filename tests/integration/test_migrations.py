@@ -149,6 +149,33 @@ def test_ac05_02_simulation_migrations_clean(empty_test_database: str) -> None:
     }, "simulation migrations must create the simulation tables"
 
 
+def test_ac08_07_models_match_migrations(empty_test_database: str) -> None:
+    """AC-08-07: identity token FKs cascade on user deletion and models match the schema."""
+    config = _alembic_config(empty_test_database)
+
+    command.upgrade(config, "head")
+    command.check(config)
+
+    engine = create_engine(empty_test_database)
+    with engine.connect() as connection:
+        delete_rules = dict(
+            connection.execute(
+                text(
+                    "SELECT tc.table_name, rc.delete_rule "
+                    "FROM information_schema.referential_constraints rc "
+                    "JOIN information_schema.table_constraints tc "
+                    "ON tc.constraint_name = rc.constraint_name "
+                    "WHERE tc.table_name IN ('identity_one_time_token', 'identity_revoked_token')"
+                )
+            ).all()
+        )
+    engine.dispose()
+    assert delete_rules == {
+        "identity_one_time_token": "CASCADE",
+        "identity_revoked_token": "CASCADE",
+    }, "deleting a user must delete its tokens"
+
+
 def test_ac06_01_coverage_migrations_clean(empty_test_database: str) -> None:
     """AC-06-01: Alembic migrations apply cleanly and create coverage tables without diffs."""
     config = _alembic_config(empty_test_database)
